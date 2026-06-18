@@ -3,1001 +3,832 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Property Flyer Editor</title>
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>BIR Property Flyer Editor</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap');
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            margin: 0; padding: 20px 280px 20px 20px;
+            background: #f0f0f0;
+            min-height: 100vh;
+        }
 
-        body { font-family: 'Montserrat', sans-serif; margin: 0; padding: 0; background: #f0f0f0; }
+        /* ── Controls Panel ── */
+        .controls-panel {
+            position: fixed; top: 0; right: 0; bottom: 0;
+            width: 260px;
+            background: white;
+            padding: 16px;
+            box-shadow: -2px 0 15px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        .controls-panel h3 { font-size: 12px; font-weight: 700; color: #1e3a8a; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .section-divider { border-top: 1px solid #e5e7eb; margin: 10px 0; }
+        .btn {
+            display: block; width: 100%; padding: 9px 12px;
+            border-radius: 6px; font-weight: 600; cursor: pointer;
+            border: none; margin-bottom: 7px; font-size: 12px;
+            font-family: 'Montserrat', sans-serif; text-align: center;
+            transition: all 0.2s;
+        }
+        .btn-blue { background: #3b82f6; color: white; }
+        .btn-blue:hover { background: #2563eb; }
+        .btn-green { background: #10b981; color: white; }
+        .btn-green:hover { background: #059669; }
+        .btn-gray { background: #6b7280; color: white; }
+        .btn-gray:hover { background: #4b5563; }
+        .btn-outline { background: white; color: #374151; border: 1px solid #d1d5db; }
+        .btn-outline:hover { background: #f9fafb; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-red:hover { background: #dc2626; }
 
+        .color-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .color-swatch {
+            width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+            border: 2px solid transparent; transition: transform 0.15s;
+        }
+        .color-swatch:hover { transform: scale(1.15); border-color: #9ca3af; }
+        .color-swatch.active { border-color: #111; transform: scale(1.15); }
+
+        .control-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .control-row label { font-size: 11px; color: #6b7280; white-space: nowrap; min-width: 80px; }
+        .control-row input[type="color"] { width: 34px; height: 26px; border: none; padding: 0; cursor: pointer; border-radius: 4px; }
+
+        .save-status { font-size: 10px; color: #9ca3af; text-align: center; margin-top: 4px; }
+
+        /* ── Flyer Container ── */
         .flyer-container {
             background: white;
             width: 8.5in;
             min-height: 11in;
-            margin: 20px auto;
-            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            margin: 0 auto;
+            box-shadow: 0 0 20px rgba(0,0,0,0.12);
             position: relative;
+            overflow: hidden;
         }
 
-        .interior-image { width: 100%; height: 185px; object-fit: cover; object-position: center; border-radius: 8px; }
-
-        .amenities-section {
-            display: flex; justify-content: center; align-items: center;
-            padding: 12px 30px 8px 30px; border-top: 1px solid #e5e7eb;
-            margin-top: 10px; gap: 60px;
+        /* Hero */
+        .hero-section {
+            position: relative; height: 480px;
+            background: linear-gradient(135deg, var(--grad-start) 0%, var(--grad-end) 100%);
+            overflow: hidden; cursor: pointer;
         }
-        .amenity-item { text-align: center; color: #4b5563; }
-        .amenity-icon { font-size: 22px; margin-bottom: 3px; }
-        .amenity-value { font-size: 22px; font-weight: 700; margin-bottom: 1px; }
-        .amenity-label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.2px; color: #6b7280; margin-top: 2px; }
-        .amenity-name { font-size: 8px; color: #9ca3af; margin-top: 4px; }
+        .hero-section img.hero-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .hero-overlay {
+            position: absolute; inset: 0;
+            background: rgba(0,0,0,0.45);
+            display: flex; align-items: flex-end; padding: 24px 30px;
+        }
+        .hero-content { width: 100%; }
+        .hero-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
 
-        .footer-note {
-            color: white; padding: 10px 20px; font-size: 9px; text-align: center;
-            position: absolute; bottom: 0; left: 0; right: 0;
+        .logo-wrap img { height: 64px; object-fit: contain; cursor: pointer; }
+
+        .mls-badge {
+            background: rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 6px; padding: 6px 12px;
+        }
+        .mls-label { font-size: 9px; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 1px; }
+        .mls-value {
+            font-size: 14px; font-weight: 700; color: white;
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif; width: 120px;
         }
 
-        .edit-field {
-            border: 1px dashed #cbd5e1; padding: 4px 8px; border-radius: 4px;
-            background: transparent; width: 100%; outline: none; transition: all 0.2s;
+        .price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+        .price-usd {
+            font-size: 36px; font-weight: 800; color: white;
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif;
         }
-        .edit-field:focus { border-color: #3b82f6; background: rgba(59,130,246,0.05); }
-        .edit-field-white { color: white; }
-        .edit-field-dark { color: #1f2937; }
+        .price-mxn {
+            font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.85);
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .address-input {
+            font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.95);
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif; width: 100%; margin-top: 4px;
+        }
+        .upload-hint {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.5); color: white; padding: 12px 20px;
+            border-radius: 8px; font-size: 13px; pointer-events: none; display: none;
+        }
+        .hero-section:hover .upload-hint { display: block; }
 
-        .image-upload-btn { cursor: pointer; position: relative; overflow: hidden; display: block; background: #f3f4f6; }
-        .image-upload-btn img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-        .upload-overlay {
-            position: absolute; inset: 0; background: rgba(0,0,0,0.5);
+        /* Content */
+        .content-row { display: flex; padding: 20px 28px 12px; }
+        .images-col { width: 55%; padding-right: 16px; }
+        .info-col { width: 45%; }
+        .image-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .thumb-wrap {
+            position: relative; height: 170px; background: #f3f4f6;
+            border-radius: 6px; overflow: hidden; cursor: pointer;
+        }
+        .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .thumb-placeholder {
+            width: 100%; height: 100%; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; color: #9ca3af; font-size: 11px; gap: 6px;
+        }
+        .thumb-placeholder i { font-size: 24px; }
+        .thumb-overlay {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.45);
             display: flex; align-items: center; justify-content: center;
-            opacity: 0; transition: opacity 0.2s; pointer-events: none;
+            opacity: 0; transition: opacity 0.2s; color: white; font-size: 12px;
         }
-        .image-upload-btn:hover .upload-overlay { opacity: 1; }
-        .drag-over { border: 3px dashed #3b82f6 !important; background: rgba(59,130,246,0.1) !important; }
-        .drag-over .upload-overlay { opacity: 1 !important; background: rgba(59,130,246,0.2) !important; }
+        .thumb-wrap:hover .thumb-overlay { opacity: 1; }
 
-        .controls-panel {
-            position: fixed; top: 20px; right: 20px; background: white; padding: 15px;
-            border-radius: 8px; box-shadow: 0 2px 15px rgba(0,0,0,0.1); z-index: 1000;
-            width: 240px; max-height: calc(100vh - 40px); overflow-y: auto; overflow-x: hidden;
+        .section-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 4px; }
+        .detail-row { display: flex; gap: 12px; margin-bottom: 10px; }
+        .detail-item { flex: 1; }
+        .detail-value {
+            font-size: 18px; font-weight: 700; color: var(--primary);
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif; width: 100%;
         }
-        .controls-panel::-webkit-scrollbar { width: 8px; }
-        .controls-panel::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
-        .controls-panel::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
-        .controls-panel::-webkit-scrollbar-thumb:hover { background: #555; }
-
-        .btn {
-            padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer;
-            transition: all 0.2s; border: none; width: 100%; margin-bottom: 8px; font-size: 13px;
+        .detail-label { font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+        .overview-box { background: #f9fafb; border-radius: 8px; padding: 12px; margin-top: 6px; }
+        .overview-text {
+            font-size: 12px; line-height: 1.6; color: #374151;
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif; width: 100%;
+            resize: none; min-height: 80px;
         }
-        .btn-primary { background: #3b82f6; color: white; }
-        .btn-primary:hover { background: #2563eb; }
-        .btn-secondary { background: #10b981; color: white; }
-        .btn-secondary:hover { background: #059669; }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .currency-dropdown {
-            background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);
-            border-radius: 4px; color: white; padding: 3px 6px; font-size: 9px; font-weight: 600;
-            cursor: pointer; outline: none; font-family: 'Montserrat', sans-serif;
-            text-transform: uppercase; letter-spacing: 0.5px;
-        }
-        .currency-dropdown option { background: #1e3a8a; color: white; font-size: 11px; }
-
-        .converted-price-display {
-            font-size: 14px; text-align: right; color: white; min-width: 120px;
-            font-family: system-ui, -apple-system, sans-serif;
+        .location-input {
+            font-size: 11px; color: #6b7280; border: none; background: transparent;
+            outline: none; font-family: 'Montserrat', sans-serif; width: 100%; text-align: right; margin-top: 6px;
         }
 
-        .rate-badge {
-            position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.45);
-            color: white; font-size: 8px; padding: 3px 7px; border-radius: 12px;
-            backdrop-filter: blur(4px); z-index: 20; display: flex; align-items: center; gap: 4px;
+        /* ── Amenities Bar ── */
+        .amenities-bar {
+            display: flex; justify-content: center; align-items: center;
+            padding: 14px 28px; border-top: 1px solid #e5e7eb;
+            gap: 40px; margin-top: 8px; flex-wrap: wrap;
         }
-        .rate-badge.loading { opacity: 0.6; }
-        .rate-badge.live { border: 1px solid rgba(52,211,153,0.6); }
-        .rate-badge.stale { border: 1px solid rgba(251,191,36,0.6); }
-        .rate-dot { width: 5px; height: 5px; border-radius: 50%; }
-        .rate-dot.live { background: #34d399; }
-        .rate-dot.stale { background: #fbbf24; }
-        .rate-dot.loading { background: #94a3b8; }
+        .amenity-item {
+            text-align: center; position: relative;
+            min-width: 60px;
+        }
+        .amenity-icon-wrap {
+            position: relative; display: inline-block; cursor: pointer;
+        }
+        .amenity-icon { font-size: 24px; color: var(--primary); margin-bottom: 2px; line-height: 1; }
+
+        /* Change icon button — appears on hover */
+        .change-icon-btn {
+            position: absolute; top: -8px; right: -10px;
+            background: #3b82f6; color: white; border: none;
+            border-radius: 50%; width: 18px; height: 18px;
+            font-size: 9px; cursor: pointer; display: none;
+            align-items: center; justify-content: center;
+            padding: 0; line-height: 1;
+        }
+        .amenity-item:hover .change-icon-btn { display: flex; }
+
+        /* Remove amenity button */
+        .remove-amenity-btn {
+            position: absolute; top: -8px; left: -10px;
+            background: #ef4444; color: white; border: none;
+            border-radius: 50%; width: 18px; height: 18px;
+            font-size: 9px; cursor: pointer; display: none;
+            align-items: center; justify-content: center;
+            padding: 0; line-height: 1;
+        }
+        .amenity-item:hover .remove-amenity-btn { display: flex; }
+
+        .amenity-value {
+            font-size: 20px; font-weight: 700; color: var(--primary);
+            border: none; background: transparent; outline: none;
+            font-family: 'Montserrat', sans-serif; width: 50px;
+            text-align: center; display: block; margin: 0 auto;
+        }
+        .amenity-label-text {
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.2px;
+            color: #6b7280; display: block; margin-top: 2px;
+            cursor: pointer; outline: none; min-width: 50px;
+        }
+
+        /* Add amenity button */
+        .add-amenity-btn {
+            width: 50px; height: 50px; border-radius: 50%;
+            background: #eff6ff; border: 2px dashed #3b82f6;
+            color: #3b82f6; font-size: 20px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .add-amenity-btn:hover { background: #dbeafe; }
+
+        /* Footer */
+        .flyer-footer {
+            background: var(--primary); color: white;
+            padding: 10px 24px; font-size: 9px; text-align: center;
+        }
+        .flyer-footer-text {
+            border: none; background: transparent; color: white;
+            font-family: 'Montserrat', sans-serif; font-size: 9px;
+            width: 100%; text-align: center; outline: none;
+        }
+
+        /* ── Icon Picker Modal ── */
+        .icon-modal-backdrop {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            z-index: 2000; display: none;
+            align-items: center; justify-content: center;
+        }
+        .icon-modal-backdrop.open { display: flex; }
+        .icon-modal {
+            background: white; border-radius: 12px;
+            padding: 20px; width: 480px; max-width: 95vw;
+            max-height: 80vh; overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .icon-modal h4 { margin: 0 0 14px; font-size: 15px; color: #1e3a8a; }
+        .icon-grid {
+            display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+        }
+        .icon-option {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 10px 6px; border-radius: 8px; cursor: pointer;
+            border: 2px solid #e5e7eb; transition: all 0.15s;
+            background: white;
+        }
+        .icon-option:hover { border-color: #3b82f6; background: #eff6ff; }
+        .icon-option i { font-size: 20px; color: #1e3a8a; margin-bottom: 4px; }
+        .icon-option span { font-size: 8px; color: #6b7280; text-align: center; line-height: 1.2; font-family: 'Montserrat', sans-serif; }
+        .modal-close-btn {
+            float: right; background: none; border: none; font-size: 20px;
+            cursor: pointer; color: #6b7280; line-height: 1;
+        }
+
+        /* Clean / print mode */
+        .clean-mode .controls-panel { display: none; }
+        .clean-mode { padding-right: 20px !important; }
+        .clean-mode .change-icon-btn,
+        .clean-mode .remove-amenity-btn,
+        .clean-mode .add-amenity-btn { display: none !important; }
+        .clean-mode .upload-hint { display: none !important; }
+        .clean-mode .thumb-overlay { display: none !important; }
 
         @media print {
-            .controls-panel { display: none; }
-            .flyer-container { box-shadow: none; margin: 0; }
-            .edit-field { border: none; }
-            .remove-icon-btn, .upload-overlay { display: none !important; }
-            .currency-dropdown { -webkit-appearance: none; appearance: none; background: transparent !important; border: none !important; }
-            .rate-badge { display: none; }
+            body { padding: 0; background: white; }
+            .controls-panel, .icon-modal-backdrop { display: none !important; }
+            .flyer-container { box-shadow: none; margin: 0; width: 100%; }
+            .upload-hint, .thumb-overlay, .change-icon-btn, .remove-amenity-btn, .add-amenity-btn { display: none !important; }
         }
 
-        .clean-view .edit-field { border: none !important; background: transparent !important; pointer-events: none; }
-        .clean-view .remove-icon-btn, .clean-view .upload-overlay { display: none !important; }
-        .clean-view input, .clean-view textarea { overflow: visible !important; text-overflow: clip !important; }
-        .clean-view .character-counter { display: none !important; }
-        .clean-view .currency-dropdown { pointer-events: none; -webkit-appearance: none; appearance: none; background: transparent !important; border: none !important; }
-        .clean-view .rate-badge { display: none; }
-
-        .unit-overview-section { background: #f9fafb; padding: 12px; border-radius: 8px; width: 100%; max-width: 100%; box-sizing: border-box; }
-        textarea.edit-field { resize: vertical; min-height: 80px; font-family: 'Montserrat', sans-serif; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
-
-        .remove-icon-btn {
-            position: absolute; top: -6px; right: -6px; background: #3b82f6; color: white;
-            border: 2px solid white; border-radius: 50%; width: 20px; height: 20px;
-            display: flex; align-items: center; justify-content: center; font-size: 12px;
-            cursor: pointer; z-index: 10; transition: all 0.2s;
-        }
-        .remove-icon-btn:hover { background: #2563eb; transform: scale(1.1); }
-        .amenity-item .remove-icon-btn { background: #3b82f6; }
-        .amenity-item .remove-icon-btn:hover { background: #2563eb; }
-        .feature-icon-item .remove-icon-btn { background: #ef4444; }
-        .feature-icon-item .remove-icon-btn:hover { background: #dc2626; }
-
-        .icon-selector-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000; }
-        .icon-selector-content { background: white; border-radius: 12px; padding: 20px; max-width: 400px; max-height: 80vh; overflow-y: auto; }
-        .icon-option { display: flex; align-items: center; padding: 10px; border-radius: 8px; cursor: pointer; transition: all 0.2s; margin-bottom: 5px; }
-        .icon-option:hover { background: #f3f4f6; }
-        .icon-option i { font-size: 24px; margin-right: 15px; color: #3b82f6; }
-
-        .feature-icon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-        .feature-icon-item { position: relative; background: #f3f4f6; border: 2px solid #e5e7eb; border-radius: 8px; padding: 12px; text-align: center; cursor: pointer; transition: all 0.2s; }
-        .feature-icon-item:hover { background: #e5e7eb; border-color: #3b82f6; }
-        .feature-icon-item.add-icon { background: #eff6ff; border: 2px dashed #3b82f6; color: #3b82f6; }
-        .feature-icon-item.add-icon:hover { background: #dbeafe; }
-        .feature-icon-display { font-size: 24px; margin-bottom: 4px; }
-        .feature-icon-label { font-size: 9px; color: #6b7280; text-transform: uppercase; }
-
-        .collapsible-section { margin-bottom: 12px; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
-        .collapsible-header { background: #f9fafb; padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; user-select: none; }
-        .collapsible-header:hover { background: #f3f4f6; }
-        .collapsible-header-title { font-size: 12px; font-weight: 600; color: #374151; display: flex; align-items: center; gap: 6px; }
-        .collapsible-header-icon { font-size: 10px; color: #6b7280; transition: transform 0.2s; }
-        .collapsible-header-icon.open { transform: rotate(180deg); }
-        .collapsible-content { padding: 12px; background: white; }
-
-        .autosave-indicator { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); font-size: 12px; display: flex; align-items: center; gap: 8px; z-index: 1001; transition: all 0.3s; }
-        .autosave-indicator.saving { background: #fef3c7; color: #92400e; }
-        .autosave-indicator.saved { background: #d1fae5; color: #065f46; }
-        .autosave-indicator.error { background: #fee2e2; color: #991b1b; }
-
-        .qr-code-container { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-        #qr-code { display: flex; justify-content: center; padding: 10px; background: white; border-radius: 8px; }
-        #qr-code canvas { max-width: 100% !important; height: auto !important; }
-        #qr-code-flyer { display: flex; justify-content: center; align-items: center; }
-        #qr-code-flyer canvas { max-width: 60px !important; max-height: 60px !important; height: auto !important; width: auto !important; }
-
-        .shortcuts-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000; }
-        .shortcuts-content { background: white; border-radius: 12px; padding: 24px; max-width: 500px; max-height: 80vh; overflow-y: auto; }
-        .shortcut-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
-        .shortcut-key { background: #f3f4f6; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: 600; }
-
-        .preset-item { background: #f9fafb; padding: 8px; border-radius: 6px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
-        .preset-item:hover { background: #f3f4f6; }
-        .preset-actions { display: flex; gap: 4px; }
-        .preset-btn { background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: background 0.2s; }
-        .preset-btn:hover { background: #e5e7eb; }
-
-        .history-controls { display: flex; gap: 6px; margin-bottom: 12px; }
-        .history-btn { flex: 1; padding: 6px; font-size: 11px; display: flex; align-items: center; justify-content: center; gap: 4px; }
-
-        .color-preset-grid { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; }
-        .color-preset-grid::-webkit-scrollbar { height: 6px; }
-        .color-preset-grid::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
-        .color-preset-grid::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-        .color-preset-btn { padding: 8px; border-radius: 6px; border: 2px solid #e5e7eb; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 4px; background: white; min-width: 60px; flex-shrink: 0; }
-        .color-preset-btn:hover { border-color: #3b82f6; transform: scale(1.05); }
-        .color-preview-box { width: 100%; height: 30px; border-radius: 4px; }
-        .color-preset-label { font-size: 9px; font-weight: 600; color: #6b7280; text-transform: uppercase; }
-
-        .color-input-group { margin-bottom: 10px; }
-        .color-input-label { font-size: 10px; font-weight: 600; color: #4b5563; margin-bottom: 4px; display: block; }
-        .color-input-wrapper { display: flex; gap: 8px; align-items: center; }
-        .color-picker-input { width: 50px; height: 35px; border: 2px solid #e5e7eb; border-radius: 6px; cursor: pointer; padding: 2px; }
-        .color-hex-input { flex: 1; padding: 6px 8px; border: 1px solid #e5e7eb; border-radius: 4px; font-size: 11px; font-family: monospace; }
-
-        .content-section { padding: 25px 30px 10px 30px; }
+        .drag-over { outline: 3px dashed #3b82f6 !important; background: rgba(59,130,246,0.1) !important; }
     </style>
 </head>
 <body>
-<div id="root"></div>
-<script type="text/babel">
 
-    // Clear old cache keys
-    ['flyer-autosave', 'flyer-autosave-v2'].forEach(k => localStorage.removeItem(k));
+<!-- Hidden file inputs -->
+<input type="file" id="heroFileInput" accept="image/*" style="display:none">
+<input type="file" id="logoFileInput" accept="image/*" style="display:none">
+<input type="file" id="img1FileInput" accept="image/*" style="display:none">
+<input type="file" id="img2FileInput" accept="image/*" style="display:none">
+<input type="file" id="img3FileInput" accept="image/*" style="display:none">
+<input type="file" id="img4FileInput" accept="image/*" style="display:none">
 
-    const { useState, useRef, useEffect, useCallback } = React;
+<!-- ── Icon Picker Modal ── -->
+<div class="icon-modal-backdrop" id="iconModal">
+    <div class="icon-modal">
+        <button class="modal-close-btn" onclick="closeIconModal()">×</button>
+        <h4>Choose Icon</h4>
+        <div class="icon-grid" id="iconGrid"></div>
+    </div>
+</div>
 
-    // ─── AUTO-SAVE HOOK ───────────────────────────────────────────────────────
-    function useAutoSave(data, delay = 2000) {
-        const [saveStatus, setSaveStatus] = useState('saved');
-        const timeoutRef = useRef(null);
-        useEffect(() => {
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
-            setSaveStatus('saving');
-            timeoutRef.current = setTimeout(() => {
-                try {
-                    localStorage.setItem('flyer-autosave-v4', JSON.stringify({ data, timestamp: Date.now() }));
-                    setSaveStatus('saved');
-                } catch { setSaveStatus('error'); }
-            }, delay);
-            return () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); };
-        }, [data, delay]);
-        return saveStatus;
-    }
+<!-- ─────────── CONTROLS PANEL ─────────── -->
+<div class="controls-panel" id="controlsPanel">
+    <h3>🏠 Flyer Editor</h3>
 
-    // ─── UNDO/REDO HOOK ───────────────────────────────────────────────────────
-    function useHistory(initialState) {
-        const [index, setIndex] = useState(0);
-        const [history, setHistory] = useState([initialState]);
-        const setState = useCallback((newState) => {
-            setHistory(prev => {
-                const h = prev.slice(0, index + 1);
-                h.push(newState);
-                if (h.length > 50) h.shift();
-                return h;
-            });
-            setIndex(prev => Math.min(prev + 1, 49));
-        }, [index]);
-        const undo = useCallback(() => { if (index > 0) setIndex(index - 1); }, [index]);
-        const redo = useCallback(() => { if (index < history.length - 1) setIndex(index + 1); }, [index, history.length]);
-        return { state: history[index], setState, undo, redo, canUndo: index > 0, canRedo: index < history.length - 1 };
-    }
+    <button class="btn btn-blue" onclick="window.print()">🖨️ Print Flyer</button>
+    <button class="btn btn-green" onclick="exportPNG('print')">⬇️ Download PNG</button>
+    <button class="btn btn-outline" onclick="exportPNG('instagram')">📱 Instagram (1080×1080)</button>
+    <button class="btn btn-outline" onclick="exportPNG('facebook')">📘 Facebook (1200×630)</button>
 
-    // ─── MAIN COMPONENT ───────────────────────────────────────────────────────
-    function PropertyFlyerEditor() {
+    <div class="section-divider"></div>
+    <h3>Color Theme</h3>
+    <div class="color-presets" id="colorPresets"></div>
+    <div class="control-row">
+        <label>Primary</label>
+        <input type="color" id="colorPrimary" value="#1e3a8a" oninput="applyCustomColor()">
+    </div>
+    <div class="control-row">
+        <label>Grad Start</label>
+        <input type="color" id="colorGradStart" value="#3b82f6" oninput="applyCustomColor()">
+    </div>
+    <div class="control-row">
+        <label>Grad End</label>
+        <input type="color" id="colorGradEnd" value="#1e40af" oninput="applyCustomColor()">
+    </div>
 
-        // Live rates state
-        const [liveRates, setLiveRates]       = useState(null);   // null = not yet fetched
-        const [ratesStatus, setRatesStatus]   = useState('loading'); // 'loading' | 'live' | 'stale'
-        const [ratesUpdated, setRatesUpdated] = useState(null);
+    <div class="section-divider"></div>
+    <h3>Logo</h3>
+    <button class="btn btn-outline" onclick="document.getElementById('logoFileInput').click()">📷 Change Logo</button>
 
-        // Fallback hardcoded rates (used while loading or on fetch failure)
-        const fallbackRates = {
-            USD: { rate: 1,      symbol: '$',  name: 'US Dollar' },
-            MXN: { rate: 17.8,   symbol: '$',  name: 'Mexican Peso' },
-            CAD: { rate: 1.36,   symbol: '$',  name: 'Canadian Dollar' },
-            EUR: { rate: 0.92,   symbol: '€',  name: 'Euro' },
-            GBP: { rate: 0.79,   symbol: '£',  name: 'British Pound' },
-            JPY: { rate: 149.50, symbol: '¥',  name: 'Japanese Yen' },
-            AUD: { rate: 1.52,   symbol: '$',  name: 'Australian Dollar' },
-            CHF: { rate: 0.88,   symbol: 'Fr', name: 'Swiss Franc' },
-            CNY: { rate: 7.24,   symbol: '¥',  name: 'Chinese Yuan' },
-        };
+    <div class="section-divider"></div>
+    <h3>QR Code</h3>
+    <input type="text" id="qrUrlInput" placeholder="Paste listing URL..."
+        style="width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;font-family:'Montserrat',sans-serif;margin-bottom:6px;"
+        oninput="generateQR()">
+    <div id="qrPreview" style="display:flex;justify-content:center;margin-top:4px;"></div>
 
-        const currencyMeta = {
-            USD: { symbol: '$',  name: 'US Dollar' },
-            MXN: { symbol: '$',  name: 'Mexican Peso' },
-            CAD: { symbol: '$',  name: 'Canadian Dollar' },
-            EUR: { symbol: '€',  name: 'Euro' },
-            GBP: { symbol: '£',  name: 'British Pound' },
-            JPY: { symbol: '¥',  name: 'Japanese Yen' },
-            AUD: { symbol: '$',  name: 'Australian Dollar' },
-            CHF: { symbol: 'Fr', name: 'Swiss Franc' },
-            CNY: { symbol: '¥',  name: 'Chinese Yuan' },
-        };
+    <div class="section-divider"></div>
+    <button class="btn btn-gray" onclick="toggleCleanView()" id="cleanBtn">👁 Preview Clean View</button>
+    <button class="btn btn-red" onclick="resetFlyer()" style="margin-top:4px;">↺ Reset All</button>
+    <div class="save-status" id="saveStatus">Auto-saved ✓</div>
+</div>
 
-        // ── Fetch live rates on mount ──────────────────────────────────────────
-        useEffect(() => {
-            const CACHE_KEY = 'flyer-exchange-rates-v1';
-            const CACHE_TTL = 60 * 60 * 1000; // 1 hour
+<!-- ─────────── FLYER ─────────── -->
+<div class="flyer-container" id="flyer" style="--primary:#1e3a8a; --grad-start:#3b82f6; --grad-end:#1e40af;">
 
-            const tryCache = () => {
-                try {
-                    const cached = localStorage.getItem(CACHE_KEY);
-                    if (cached) {
-                        const { rates, timestamp } = JSON.parse(cached);
-                        if (Date.now() - timestamp < CACHE_TTL) {
-                            return { rates, timestamp };
-                        }
-                    }
-                } catch {}
-                return null;
-            };
+    <!-- HERO -->
+    <div class="hero-section" id="heroSection" onclick="document.getElementById('heroFileInput').click()">
+        <img class="hero-img" id="heroImg" src="" alt="" style="display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover;">
+        <div class="hero-overlay">
+            <div class="hero-content">
+                <div class="hero-top">
+                    <div class="logo-wrap" onclick="event.stopPropagation(); document.getElementById('logoFileInput').click()">
+                        <img id="logoImg" src="https://res.cloudinary.com/dhwnr1pa5/image/upload/v1764006077/a-minimalist-logo-design-featuring-the-t_9cojZE3oRBuMZlMFIjIOXg_qBjTM8MbRgWWLNQ2svGVzA-removebg-preview_vha7wz.png" alt="Logo" style="height:64px;object-fit:contain;cursor:pointer;" crossorigin="anonymous">
+                    </div>
+                    <div class="mls-badge" onclick="event.stopPropagation()">
+                        <div class="mls-label">MLS #</div>
+                        <input class="mls-value" id="mlsInput" value="24-2325" placeholder="MLS #" onclick="event.stopPropagation()">
+                    </div>
+                </div>
+                <div class="price-row" onclick="event.stopPropagation()">
+                    <span style="font-size:22px;color:rgba(255,255,255,0.8);font-weight:300">$</span>
+                    <input class="price-usd" id="priceUSD" value="289,000" placeholder="000,000" onclick="event.stopPropagation()">
+                    <span style="font-size:16px;color:rgba(255,255,255,0.6);font-weight:500;">USD</span>
+                    <span style="font-size:16px;color:rgba(255,255,255,0.4)">|</span>
+                    <span style="font-size:14px;color:rgba(255,255,255,0.7)">MXN $</span>
+                    <input class="price-mxn" id="priceMXN" value="5,780,000" placeholder="0,000,000" onclick="event.stopPropagation()">
+                </div>
+                <input class="address-input" id="addressInput" value="605B, BAHIA DEL TEZAL" placeholder="Property address..." onclick="event.stopPropagation()">
+            </div>
+        </div>
+        <div class="upload-hint"><i class="fas fa-camera"></i> Click to upload hero photo</div>
+    </div>
 
-            const applyRates = (rawRates, timestamp, isLive) => {
-                // rawRates is { USD:1, MXN:17.8, ... } from open.er-api.com
-                const built = {};
-                Object.keys(currencyMeta).forEach(code => {
-                    built[code] = { rate: rawRates[code] || fallbackRates[code].rate, ...currencyMeta[code] };
-                });
-                setLiveRates(built);
-                setRatesStatus(isLive ? 'live' : 'stale');
-                setRatesUpdated(new Date(timestamp));
-            };
-
-            // Try cache first
-            const cached = tryCache();
-            if (cached) {
-                applyRates(cached.rates, cached.timestamp, false);
-            }
-
-            // Always attempt a fresh fetch
-            fetch('https://open.er-api.com/v6/latest/USD')
-                .then(r => r.json())
-                .then(data => {
-                    if (data && data.rates) {
-                        const now = Date.now();
-                        localStorage.setItem(CACHE_KEY, JSON.stringify({ rates: data.rates, timestamp: now }));
-                        applyRates(data.rates, now, true);
-                    }
-                })
-                .catch(() => {
-                    // If no cache and fetch failed, use fallback
-                    if (!cached) {
-                        const built = {};
-                        Object.keys(fallbackRates).forEach(code => { built[code] = fallbackRates[code]; });
-                        setLiveRates(built);
-                        setRatesStatus('stale');
-                    }
-                });
-        }, []);
-
-        const getRate = (code) => {
-            const r = liveRates || fallbackRates;
-            return r[code] || fallbackRates[code] || fallbackRates.USD;
-        };
-
-        // ── Initial data ────────────────────────────────────────────────────────
-        const initialData = {
-            mls: '24-2325',
-            address: '60, BAHIA DEL TEZAL',
-            priceUSD: '289,000',
-            selectedCurrency: 'MXN',
-            size: '986.69',
-            yearBuilt: '2017',
-            overview: 'This unit completely updated with new kitchen and updated furniture. Great ocean views from the patio.',
-            location: 'Cabo Corridor',
-            heroImage: null,
-            logo: 'https://res.cloudinary.com/dhwnr1pa5/image/upload/v1764006077/a-minimalist-logo-design-featuring-the-t_9cojZE3oRBuMZlMFIjIOXg_qBjTM8MbRgWWLNQ2svGVzA-removebg-preview_vha7wz.png',
-            logoHeight: 80, logoWidth: 80,
-            image1: null, image2: null, image3: null, image4: null,
-            qrCodeUrl: '', qrCodeLabel: 'Scan Listing',
-            colorScheme: { primary: '#1e3a8a', secondary: '#3b82f6', gradientStart: '#3b82f6', gradientEnd: '#1e40af' }
-        };
-
-        const loadAutoSave = () => {
-            try {
-                const saved = localStorage.getItem('flyer-autosave-v4');
-                if (saved) {
-                    const { data, timestamp } = JSON.parse(saved);
-                    if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
-                        return { ...initialData, ...data, colorScheme: data.colorScheme || initialData.colorScheme };
-                    }
-                }
-            } catch {}
-            return initialData;
-        };
-
-        const { state: propertyData, setState: setPropertyData, undo, redo, canUndo, canRedo } = useHistory(loadAutoSave());
-
-        useEffect(() => {
-            if (!propertyData.colorScheme) setPropertyData({ ...propertyData, colorScheme: initialData.colorScheme });
-        }, []);
-
-        const [amenityIcons, setAmenityIcons] = useState([
-            { id: 'bedrooms',      icon: 'fa-bed',           label: 'Bedrooms',      value: '2' },
-            { id: 'fullBaths',     icon: 'fa-bath',          label: 'Full Baths',    value: '2' },
-            { id: 'halfBaths',     icon: 'fa-toilet',        label: '½ Bath',        value: '0' },
-            { id: 'garageSpaces',  icon: 'fa-car',           label: 'Garage Space',  value: '2' },
-            { id: 'swimmingPools', icon: 'fa-swimming-pool', label: 'Swimming Pool', value: '1' },
-        ]);
-
-        const [customFeatures, setCustomFeatures]         = useState([]);
-        const [showIconSelector, setShowIconSelector]     = useState(false);
-        const [showAmenityIconSel, setShowAmenityIconSel] = useState(false);
-        const [editingAmenityIdx, setEditingAmenityIdx]   = useState(null);
-        const [isCleanView, setIsCleanView]               = useState(false);
-        const [showShortcuts, setShowShortcuts]           = useState(false);
-        const [presets, setPresets]                       = useState([]);
-        const [expandedSections, setExpandedSections]     = useState({ logo: true, export: true, features: false, qr: false, presets: false, colors: true });
-
-        const saveStatus = useAutoSave(propertyData);
-
-        // Color presets
-        const colorPresets = [
-            { name: 'Blue',   primary: '#1e3a8a', secondary: '#3b82f6', gradientStart: '#3b82f6', gradientEnd: '#1e40af' },
-            { name: 'Red',    primary: '#991b1b', secondary: '#dc2626', gradientStart: '#ef4444', gradientEnd: '#dc2626' },
-            { name: 'Green',  primary: '#065f46', secondary: '#059669', gradientStart: '#10b981', gradientEnd: '#059669' },
-            { name: 'Orange', primary: '#9a3412', secondary: '#ea580c', gradientStart: '#f97316', gradientEnd: '#ea580c' },
-            { name: 'Teal',   primary: '#115e59', secondary: '#0f766e', gradientStart: '#14b8a6', gradientEnd: '#0f766e' },
-            { name: 'Purple', primary: '#4c1d95', secondary: '#7c3aed', gradientStart: '#8b5cf6', gradientEnd: '#7c3aed' },
-            { name: 'Black',  primary: '#0f172a', secondary: '#1e293b', gradientStart: '#334155', gradientEnd: '#1e293b' },
-            { name: 'Pink',   primary: '#be123c', secondary: '#e11d48', gradientStart: '#f43f5e', gradientEnd: '#e11d48' },
-        ];
-
-        // ── Converted price ─────────────────────────────────────────────────────
-        const calculateConvertedPrice = () => {
-            try {
-                const usd = parseFloat((propertyData.priceUSD || '').replace(/,/g, ''));
-                if (isNaN(usd)) return '';
-                const info = getRate(propertyData.selectedCurrency);
-                return (usd * info.rate).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-            } catch { return ''; }
-        };
-        const convertedPrice = calculateConvertedPrice();
-        const currencyInfo   = getRate(propertyData.selectedCurrency || 'MXN');
-
-        // ── Available icons list ────────────────────────────────────────────────
-        const availableIcons = [
-            { icon: 'fa-wifi', label: 'WiFi' }, { icon: 'fa-snowflake', label: 'A/C' },
-            { icon: 'fa-fire', label: 'Heating' }, { icon: 'fa-tv', label: 'TV' },
-            { icon: 'fa-couch', label: 'Furnished' }, { icon: 'fa-wheelchair', label: 'Accessible' },
-            { icon: 'fa-paw', label: 'Pet Friendly' }, { icon: 'fa-utensils', label: 'Kitchen' },
-            { icon: 'fa-coffee', label: 'Coffee Maker' }, { icon: 'fa-wine-glass', label: 'Wine Bar' },
-            { icon: 'fa-door-open', label: 'Balcony' }, { icon: 'fa-elevator', label: 'Elevator' },
-            { icon: 'fa-home', label: 'Property' }, { icon: 'fa-key', label: 'Keys' },
-            { icon: 'fa-tree', label: 'Garden' }, { icon: 'fa-sun', label: 'Solar' },
-            { icon: 'fa-swimming-pool', label: 'Pool' }, { icon: 'fa-child', label: 'Kids Pool' },
-            { icon: 'fa-hot-tub', label: 'Hot Tub' }, { icon: 'fa-cocktail', label: 'Swim-up Bar' },
-            { icon: 'fa-umbrella-beach', label: 'Beach Access' }, { icon: 'fa-water', label: 'Ocean View' },
-            { icon: 'fa-ship', label: 'Beach Club' }, { icon: 'fa-dumbbell', label: 'Gym' },
-            { icon: 'fa-volleyball-ball', label: 'Pickleball' }, { icon: 'fa-table-tennis', label: 'Tennis' },
-            { icon: 'fa-spa', label: 'Spa' }, { icon: 'fa-shield-alt', label: 'Security' },
-            { icon: 'fa-mountain', label: 'Mountain View' }, { icon: 'fa-bed', label: 'Bedrooms' },
-            { icon: 'fa-bath', label: 'Full Baths' }, { icon: 'fa-toilet', label: 'Half Bath' },
-            { icon: 'fa-car', label: 'Garage' },
-        ];
-
-        // ── Refs ────────────────────────────────────────────────────────────────
-        const heroImageRef = useRef(null);
-        const logoRef      = useRef(null);
-        const image1Ref    = useRef(null);
-        const image2Ref    = useRef(null);
-        const image3Ref    = useRef(null);
-        const image4Ref    = useRef(null);
-        const imgRefs      = { 1: image1Ref, 2: image2Ref, 3: image3Ref, 4: image4Ref };
-
-        // Load presets
-        useEffect(() => {
-            try { const s = localStorage.getItem('flyer-presets'); if (s) setPresets(JSON.parse(s)); } catch {}
-        }, []);
-
-        // Keyboard shortcuts
-        useEffect(() => {
-            const handler = (e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-                if (((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') || ((e.ctrlKey || e.metaKey) && e.key === 'y')) { e.preventDefault(); redo(); }
-                if ((e.ctrlKey || e.metaKey) && e.key === 'p') { e.preventDefault(); window.print(); }
-                if ((e.ctrlKey || e.metaKey) && e.key === 'e') { e.preventDefault(); setIsCleanView(v => !v); }
-                if (e.key === '?' && !e.ctrlKey && !e.metaKey) setShowShortcuts(true);
-            };
-            window.addEventListener('keydown', handler);
-            return () => window.removeEventListener('keydown', handler);
-        }, [undo, redo]);
-
-        // QR Code
-        useEffect(() => {
-            ['qr-code', 'qr-code-flyer'].forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.innerHTML = '';
-                if (propertyData.qrCodeUrl && propertyData.qrCodeUrl.trim()) {
-                    try {
-                        new QRCode(el, {
-                            text: propertyData.qrCodeUrl,
-                            width: id === 'qr-code' ? 120 : 60,
-                            height: id === 'qr-code' ? 120 : 60,
-                            colorDark: propertyData.colorScheme.primary,
-                            colorLight: '#ffffff',
-                            correctLevel: QRCode.CorrectLevel.H
-                        });
-                    } catch {}
-                }
-            });
-        }, [propertyData.qrCodeUrl, propertyData.colorScheme.primary]);
-
-        // ── Handlers ────────────────────────────────────────────────────────────
-        const handleInputChange = (field, value) => setPropertyData({ ...propertyData, [field]: value });
-
-        const handleImageUpload = (field, event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-            if (!['image/jpeg','image/jpg','image/png','image/webp'].includes(file.type)) { alert('Please use JPG, PNG, or WebP'); return; }
-            if (file.size > 10 * 1024 * 1024) { alert('Image must be under 10MB'); return; }
-            const reader = new FileReader();
-            reader.onload = (e) => setPropertyData({ ...propertyData, [field]: e.target.result });
-            reader.readAsDataURL(file);
-        };
-
-        const handleDragOver = (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('drag-over'); };
-        const handleDragLeave = (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('drag-over'); };
-        const handleDrop = (field) => (e) => {
-            e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('drag-over');
-            const file = e.dataTransfer.files[0];
-            if (file && ['image/jpeg','image/jpg','image/png','image/webp'].includes(file.type)) {
-                const reader = new FileReader();
-                reader.onload = (ev) => setPropertyData({ ...propertyData, [field]: ev.target.result });
-                reader.readAsDataURL(file);
-            }
-        };
-
-        const updateColor = (colorType, value) => setPropertyData({ ...propertyData, colorScheme: { ...propertyData.colorScheme, [colorType]: value } });
-        const applyColorPreset = (p) => setPropertyData({ ...propertyData, colorScheme: { primary: p.primary, secondary: p.secondary, gradientStart: p.gradientStart, gradientEnd: p.gradientEnd } });
-        const updateAmenityValue = (i, v) => { const a = [...amenityIcons]; a[i].value = v; setAmenityIcons(a); };
-        const changeAmenityIcon = (iconData) => { const a = [...amenityIcons]; a[editingAmenityIdx] = { ...a[editingAmenityIdx], icon: iconData.icon, label: iconData.label }; setAmenityIcons(a); setShowAmenityIconSel(false); setEditingAmenityIdx(null); };
-
-        const toggleSection = (s) => setExpandedSections(prev => ({ ...prev, [s]: !prev[s] }));
-
-        const savePreset = () => {
-            const name = prompt('Name for this template:');
-            if (!name || !name.trim()) return;
-            const np = [...presets, { id: Date.now(), name: name.trim(), data: propertyData, timestamp: Date.now() }];
-            setPresets(np); localStorage.setItem('flyer-presets', JSON.stringify(np));
-        };
-        const loadPreset = (p) => { if (confirm(`Load "${p.name}"? Unsaved changes will be lost.`)) setPropertyData(p.data); };
-        const deletePreset = (id) => {
-            if (!confirm('Delete this template?')) return;
-            const np = presets.filter(p => p.id !== id);
-            setPresets(np); localStorage.setItem('flyer-presets', JSON.stringify(np));
-        };
-
-        // ── Export helpers ───────────────────────────────────────────────────────
-        const captureFlyer = async (scale = 3, captureHeight = null) => {
-            const flyer = document.querySelector('.flyer-container');
-            const rect  = flyer.getBoundingClientRect();
-            return html2canvas(flyer, {
-                scale, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false,
-                width: rect.width, height: captureHeight || rect.height, x: 0, y: 0,
-                onclone: (clonedDoc) => {
-                    const cf = clonedDoc.querySelector('.flyer-container');
-                    cf.style.webkitFontSmoothing = 'antialiased';
-                    cf.querySelectorAll('input[type="text"], textarea').forEach(inp => {
-                        const span = clonedDoc.createElement('span');
-                        span.textContent = inp.value;
-                        span.style.cssText = window.getComputedStyle(inp).cssText;
-                        span.style.border = 'none'; span.style.background = 'transparent';
-                        span.style.whiteSpace = 'pre-wrap'; span.style.display = 'inline-block';
-                        inp.parentNode.replaceChild(span, inp);
-                    });
-                    cf.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
-                }
-            });
-        };
-
-        const downloadAsImage = async () => {
-            setIsCleanView(true);
-            setTimeout(async () => {
-                try {
-                    const canvas = await captureFlyer(3);
-                    const a = document.createElement('a');
-                    a.download = `property-flyer-${Date.now()}.png`;
-                    a.href = canvas.toDataURL('image/png', 1.0);
-                    a.click();
-                } catch { alert('Export failed. Try Print to PDF instead.'); }
-                setIsCleanView(false);
-            }, 150);
-        };
-
-        const downloadPrintSize = async () => {
-            setIsCleanView(true);
-            setTimeout(async () => {
-                try {
-                    const src = await captureFlyer(4);
-                    const final = document.createElement('canvas');
-                    final.width = 2550; final.height = 3300;
-                    const ctx = final.getContext('2d', { alpha: false });
-                    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 2550, 3300);
-                    const scale = Math.min(2550 / src.width, 3300 / src.height);
-                    const dw = src.width * scale, dh = src.height * scale;
-                    ctx.drawImage(src, (2550 - dw) / 2, (3300 - dh) / 2, dw, dh);
-                    const a = document.createElement('a');
-                    a.download = `print-flyer-${Date.now()}.png`;
-                    a.href = final.toDataURL('image/png', 1.0);
-                    a.click();
-                } catch { alert('Export failed.'); }
-                setIsCleanView(false);
-            }, 300);
-        };
-
-        const copyToClipboard = async () => {
-            setIsCleanView(true);
-            setTimeout(async () => {
-                try {
-                    const canvas = await captureFlyer(3);
-                    canvas.toBlob(async blob => {
-                        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); alert('Flyer copied to clipboard!'); }
-                        catch { alert('Clipboard copy not supported. Use Download PNG instead.'); }
-                        setIsCleanView(false);
-                    });
-                } catch { alert('Copy failed.'); setIsCleanView(false); }
-            }, 150);
-        };
-
-        // Safety guard
-        if (!propertyData.colorScheme) return (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', fontFamily: 'Montserrat, sans-serif', color: '#6b7280' }}>
-                <div style={{ textAlign: 'center' }}>
-                    <i className="fas fa-spinner fa-spin" style={{ fontSize: 48, marginBottom: 16 }}></i>
-                    <p>Loading editor...</p>
+    <!-- CONTENT ROW -->
+    <div class="content-row">
+        <div class="images-col">
+            <div class="image-grid">
+                <div class="thumb-wrap" id="thumb1" onclick="document.getElementById('img1FileInput').click()">
+                    <div class="thumb-placeholder"><i class="fas fa-image"></i><span>Interior Photo 1</span></div>
+                    <div class="thumb-overlay"><i class="fas fa-camera"></i>&nbsp;Upload</div>
+                </div>
+                <div class="thumb-wrap" id="thumb2" onclick="document.getElementById('img2FileInput').click()">
+                    <div class="thumb-placeholder"><i class="fas fa-image"></i><span>Interior Photo 2</span></div>
+                    <div class="thumb-overlay"><i class="fas fa-camera"></i>&nbsp;Upload</div>
+                </div>
+                <div class="thumb-wrap" id="thumb3" onclick="document.getElementById('img3FileInput').click()">
+                    <div class="thumb-placeholder"><i class="fas fa-image"></i><span>Interior Photo 3</span></div>
+                    <div class="thumb-overlay"><i class="fas fa-camera"></i>&nbsp;Upload</div>
+                </div>
+                <div class="thumb-wrap" id="thumb4" onclick="document.getElementById('img4FileInput').click()">
+                    <div class="thumb-placeholder"><i class="fas fa-image"></i><span>Interior Photo 4</span></div>
+                    <div class="thumb-overlay"><i class="fas fa-camera"></i>&nbsp;Upload</div>
                 </div>
             </div>
-        );
+        </div>
 
-        const cs = propertyData.colorScheme;
-
-        // ── Render ───────────────────────────────────────────────────────────────
-        return (
-            <>
-                {/* Auto-save indicator */}
-                <div className={`autosave-indicator ${saveStatus}`}>
-                    {saveStatus === 'saving' && <><i className="fas fa-spinner fa-spin"></i><span>Saving...</span></>}
-                    {saveStatus === 'saved'  && <><i className="fas fa-check"></i><span>All changes saved</span></>}
-                    {saveStatus === 'error'  && <><i className="fas fa-exclamation-triangle"></i><span>Save failed</span></>}
+        <div class="info-col">
+            <div class="detail-row">
+                <div class="detail-item">
+                    <div class="section-label">Size (sq ft)</div>
+                    <input class="detail-value" id="sizeInput" value="986.69" style="font-size:20px;">
+                    <div class="detail-label">Square Feet</div>
                 </div>
-
-                {/* Shortcuts modal */}
-                {showShortcuts && (
-                    <div className="shortcuts-modal" onClick={() => setShowShortcuts(false)}>
-                        <div className="shortcuts-content" onClick={e => e.stopPropagation()}>
-                            <h3 className="text-xl font-bold mb-4">Keyboard Shortcuts</h3>
-                            {[['Undo','Ctrl/Cmd + Z'],['Redo','Ctrl/Cmd + Shift + Z'],['Print','Ctrl/Cmd + P'],['Toggle Preview','Ctrl/Cmd + E'],['Show Shortcuts','?']].map(([a,b]) => (
-                                <div key={a} className="shortcut-item"><span>{a}</span><span className="shortcut-key">{b}</span></div>
-                            ))}
-                            <button className="btn btn-primary mt-4" onClick={() => setShowShortcuts(false)}>Close</button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Icon selector modals */}
-                {(showIconSelector || showAmenityIconSel) && (
-                    <div className="icon-selector-modal" onClick={() => { setShowIconSelector(false); setShowAmenityIconSel(false); }}>
-                        <div className="icon-selector-content" onClick={e => e.stopPropagation()}>
-                            <h3 className="text-lg font-bold mb-4">{showAmenityIconSel ? 'Change Amenity Icon' : 'Select a Feature'}</h3>
-                            {availableIcons.map((ic, i) => (
-                                <div key={i} className="icon-option" onClick={() => {
-                                    if (showAmenityIconSel) changeAmenityIcon(ic);
-                                    else { if (customFeatures.length < 10) setCustomFeatures([...customFeatures, ic]); setShowIconSelector(false); }
-                                }}>
-                                    <i className={`fas ${ic.icon}`}></i><span>{ic.label}</span>
-                                </div>
-                            ))}
-                            <button className="btn btn-primary mt-4" onClick={() => { setShowIconSelector(false); setShowAmenityIconSel(false); }}>Close</button>
-                        </div>
-                    </div>
-                )}
-
-                {/* ── Controls Panel ─────────────────────────────────────────── */}
-                <div className="controls-panel">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-                        <h3 className="text-sm font-bold text-gray-800">Flyer Controls</h3>
-                        <button onClick={() => setShowShortcuts(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#6b7280' }} title="Shortcuts"><i className="fas fa-keyboard"></i></button>
-                    </div>
-
-                    {/* Undo/Redo */}
-                    <div className="history-controls">
-                        <button className="btn history-btn" onClick={undo} disabled={!canUndo} style={{ background: canUndo ? '#6366f1' : '#d1d5db', color: 'white' }}><i className="fas fa-undo"></i><span>Undo</span></button>
-                        <button className="btn history-btn" onClick={redo} disabled={!canRedo} style={{ background: canRedo ? '#6366f1' : '#d1d5db', color: 'white' }}><i className="fas fa-redo"></i><span>Redo</span></button>
-                    </div>
-
-                    {/* Exchange rate status */}
-                    <div style={{ background: ratesStatus === 'live' ? '#ecfdf5' : ratesStatus === 'stale' ? '#fffbeb' : '#f8fafc', border: `1px solid ${ratesStatus === 'live' ? '#6ee7b7' : ratesStatus === 'stale' ? '#fcd34d' : '#e2e8f0'}`, borderRadius: 8, padding: '8px 10px', marginBottom: 12, fontSize: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: ratesStatus === 'live' ? '#065f46' : ratesStatus === 'stale' ? '#92400e' : '#475569' }}>
-                            <span className={`rate-dot ${ratesStatus}`} style={{ width: 7, height: 7, borderRadius: '50%', background: ratesStatus === 'live' ? '#34d399' : ratesStatus === 'stale' ? '#fbbf24' : '#94a3b8', display: 'inline-block', flexShrink: 0 }}></span>
-                            {ratesStatus === 'loading' ? 'Fetching live rates…' : ratesStatus === 'live' ? 'Live exchange rates' : 'Cached rates (offline?)'}
-                        </div>
-                        {ratesUpdated && <div style={{ color: '#6b7280', marginTop: 2 }}>Updated {ratesUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}
-                        {ratesStatus === 'live' && <div style={{ color: '#6b7280', marginTop: 2 }}>Source: open.er-api.com · refreshes hourly</div>}
-                    </div>
-
-                    {/* Logo */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('logo')}>
-                            <div className="collapsible-header-title"><i className="fas fa-image"></i><span>Company Logo</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.logo ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.logo && (
-                            <div className="collapsible-content">
-                                <div onClick={() => logoRef.current && logoRef.current.click()} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop('logo')} style={{ cursor: 'pointer', padding: 15, background: 'white', borderRadius: 6, border: '2px dashed #d1d5db', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                                    {propertyData.logo ? (<><img src={propertyData.logo} alt="Logo" style={{ maxHeight: 50, maxWidth: 120, objectFit: 'contain' }} /><p className="text-xs text-gray-500">Click or drag to change</p></>) : (<><i className="fas fa-upload text-2xl text-gray-400"></i><p className="text-xs text-gray-500">Click or drag logo</p></>)}
-                                </div>
-                                <input type="file" style={{ display: 'none' }} accept="image/*" onChange={e => handleImageUpload('logo', e)} ref={logoRef} />
-                                <div style={{ marginTop: 12 }}>
-                                    <label className="text-xs text-gray-600">Height: {propertyData.logoHeight}px</label>
-                                    <input type="range" min="15" max="200" value={propertyData.logoHeight} onChange={e => handleInputChange('logoHeight', parseInt(e.target.value))} style={{ width: '100%', cursor: 'pointer', marginTop: 4 }} />
-                                    <label className="text-xs text-gray-600">Width: {propertyData.logoWidth}px</label>
-                                    <input type="range" min="40" max="440" value={propertyData.logoWidth} onChange={e => handleInputChange('logoWidth', parseInt(e.target.value))} style={{ width: '100%', cursor: 'pointer', marginTop: 4 }} />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* QR Code */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('qr')}>
-                            <div className="collapsible-header-title"><i className="fas fa-qrcode"></i><span>QR Code</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.qr ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.qr && (
-                            <div className="collapsible-content">
-                                <input type="text" className="edit-field" placeholder="Property URL" value={propertyData.qrCodeUrl} onChange={e => handleInputChange('qrCodeUrl', e.target.value)} style={{ marginBottom: 8, fontSize: 11 }} />
-                                <input type="text" className="edit-field" placeholder="QR Label" value={propertyData.qrCodeLabel} onChange={e => handleInputChange('qrCodeLabel', e.target.value)} style={{ marginBottom: 8, fontSize: 11 }} />
-                                {propertyData.qrCodeUrl && <div className="qr-code-container"><div id="qr-code"></div><p className="text-xs text-gray-500">Preview</p></div>}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Export */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('export')}>
-                            <div className="collapsible-header-title"><i className="fas fa-download"></i><span>Export</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.export ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.export && (
-                            <div className="collapsible-content">
-                                <button className="btn btn-primary" onClick={() => window.print()}><i className="fas fa-print mr-1"></i>Print / Save PDF</button>
-                                <button className="btn" style={{ background: '#8b5cf6', color: 'white' }} onClick={downloadAsImage}><i className="fas fa-image mr-1"></i>Download PNG</button>
-                                <button className="btn" style={{ background: '#7c3aed', color: 'white' }} onClick={downloadPrintSize}><i className="fas fa-print mr-1"></i>8.5×11 Print Size</button>
-                                <button className="btn" style={{ background: '#06b6d4', color: 'white' }} onClick={copyToClipboard}><i className="fas fa-copy mr-1"></i>Copy to Clipboard</button>
-                                <button className="btn" style={{ background: '#10b981', color: 'white' }} onClick={() => setIsCleanView(v => !v)}><i className={`fas ${isCleanView ? 'fa-edit' : 'fa-eye'} mr-1`}></i>{isCleanView ? 'Edit Mode' : 'Preview Mode'}</button>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Colors */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('colors')}>
-                            <div className="collapsible-header-title"><i className="fas fa-palette"></i><span>Color Scheme</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.colors ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.colors && (
-                            <div className="collapsible-content">
-                                <p className="text-xs font-semibold text-gray-700 mb-2">Presets</p>
-                                <div className="color-preset-grid">
-                                    {colorPresets.map((p, i) => (
-                                        <div key={i} className="color-preset-btn" onClick={() => applyColorPreset(p)}>
-                                            <div className="color-preview-box" style={{ background: `linear-gradient(135deg, ${p.gradientStart}, ${p.gradientEnd})` }}></div>
-                                            <span className="color-preset-label">{p.name}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div style={{ marginTop: 15, paddingTop: 15, borderTop: '1px solid #e5e7eb' }}>
-                                    <p className="text-xs font-semibold text-gray-700 mb-3">Custom</p>
-                                    {[['primary','Primary (Footer/Icons)'],['secondary','Secondary (Accents)'],['gradientStart','Gradient Start'],['gradientEnd','Gradient End']].map(([key, label]) => (
-                                        <div key={key} className="color-input-group">
-                                            <label className="color-input-label">{label}</label>
-                                            <div className="color-input-wrapper">
-                                                <input type="color" className="color-picker-input" value={cs[key]} onChange={e => updateColor(key, e.target.value)} />
-                                                <input type="text" className="color-hex-input" value={cs[key]} onChange={e => updateColor(key, e.target.value)} placeholder="#1e3a8a" />
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Templates */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('presets')}>
-                            <div className="collapsible-header-title"><i className="fas fa-save"></i><span>Templates ({presets.length})</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.presets ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.presets && (
-                            <div className="collapsible-content">
-                                <button className="btn btn-secondary" onClick={savePreset}><i className="fas fa-plus mr-1"></i>Save as Template</button>
-                                {presets.length === 0 ? <p className="text-xs text-gray-500 text-center py-2">No saved templates</p> : presets.map(p => (
-                                    <div key={p.id} className="preset-item">
-                                        <span className="font-semibold">{p.name}</span>
-                                        <div className="preset-actions">
-                                            <button className="preset-btn" onClick={() => loadPreset(p)} title="Load"><i className="fas fa-upload text-blue-600"></i></button>
-                                            <button className="preset-btn" onClick={() => deletePreset(p.id)} title="Delete"><i className="fas fa-trash text-red-600"></i></button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Features */}
-                    <div className="collapsible-section">
-                        <div className="collapsible-header" onClick={() => toggleSection('features')}>
-                            <div className="collapsible-header-title"><i className="fas fa-star"></i><span>Features ({customFeatures.length}/10)</span></div>
-                            <i className={`fas fa-chevron-down collapsible-header-icon ${expandedSections.features ? 'open' : ''}`}></i>
-                        </div>
-                        {expandedSections.features && (
-                            <div className="collapsible-content">
-                                <div className="feature-icon-grid">
-                                    {customFeatures.map((f, i) => (
-                                        <div key={i} className="feature-icon-item">
-                                            <button className="remove-icon-btn" onClick={() => setCustomFeatures(customFeatures.filter((_,j) => j !== i))}><i className="fas fa-times"></i></button>
-                                            <div className="feature-icon-display"><i className={`fas ${f.icon}`}></i></div>
-                                            <div className="feature-icon-label">{f.label}</div>
-                                        </div>
-                                    ))}
-                                    {customFeatures.length < 10 && (
-                                        <div className="feature-icon-item add-icon" onClick={() => setShowIconSelector(true)}>
-                                            <div className="feature-icon-display"><i className="fas fa-plus"></i></div>
-                                            <div className="feature-icon-label">Add</div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    <button className="btn" style={{ background: '#ef4444', color: 'white', marginTop: 10 }} onClick={() => { if (confirm('Reset all fields?')) setPropertyData(initialData); }}>
-                        <i className="fas fa-redo mr-1"></i>Reset All
-                    </button>
-
-                    <div className="mt-3 p-2 bg-blue-50 rounded text-xs text-gray-600">
-                        <p className="font-semibold mb-1">💡 Tips</p>
-                        <ul className="list-disc pl-3 space-y-0.5">
-                            <li>Drag & drop images anywhere</li>
-                            <li>Press ? for keyboard shortcuts</li>
-                            <li>Auto-saves every 2 seconds</li>
-                            <li>Rates refresh every hour</li>
-                        </ul>
-                    </div>
+                <div class="detail-item">
+                    <div class="section-label">Year Built</div>
+                    <input class="detail-value" id="yearInput" value="2017" style="font-size:20px;">
+                    <div class="detail-label">Year Built</div>
                 </div>
+            </div>
+            <div class="overview-box">
+                <div class="section-label">Unit Overview</div>
+                <textarea class="overview-text" id="overviewText" rows="5" maxlength="350">This unit completely updated with new kitchen and updated furniture. Great ocean views from the patio.</textarea>
+                <div style="font-size:9px;color:#9ca3af;text-align:right;" id="charCount">0/350</div>
+                <input class="location-input" id="locationInput" value="Cabo Corridor" placeholder="Location">
+            </div>
+        </div>
+    </div>
 
-                {/* ── Flyer ──────────────────────────────────────────────────── */}
-                <div className={`flyer-container ${isCleanView ? 'clean-view' : ''}`}>
+    <!-- AMENITIES BAR -->
+    <div class="amenities-bar" id="amenitiesBar">
+        <!-- rendered by JS -->
+        <button class="add-amenity-btn" id="addAmenityBtn" onclick="openIconModal(-1)" title="Add amenity">+</button>
+    </div>
 
-                    {/* Hero */}
-                    <div style={{ position: 'relative', width: '100%', height: 500, overflow: 'hidden' }}>
+    <!-- FOOTER -->
+    <div class="flyer-footer">
+        <input class="flyer-footer-text" id="footerText" value="*The property's price will be displayed in the legal currency of the United States of America and also in its equivalent in Mexican Pesos, according to the exchange rate published in the D.O.F. on the day of the sale.">
+    </div>
 
-                        {/* Hero image upload */}
-                        <div className="image-upload-btn" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}
-                            onClick={() => heroImageRef.current && heroImageRef.current.click()}
-                            onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop('heroImage')}>
-                            {propertyData.heroImage
-                                ? <img src={propertyData.heroImage} alt="Property" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                : <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${cs.gradientStart}, ${cs.gradientEnd})`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
-                                    <div className="text-center"><i className="fas fa-camera text-6xl mb-4 opacity-50"></i><p className="text-xl">Click or Drag Hero Image</p><p className="text-sm opacity-75 mt-2">JPG, PNG, or WebP · max 10MB</p></div>
-                                  </div>}
-                            <input type="file" style={{ display: 'none' }} accept="image/*" onChange={e => handleImageUpload('heroImage', e)} ref={heroImageRef} />
-                            {propertyData.heroImage && <div className="upload-overlay"><div className="text-white text-center"><i className="fas fa-camera text-4xl mb-2"></i><p>Change Image</p></div></div>}
-                        </div>
+</div><!-- /flyer -->
 
-                        {/* Rate badge (top-right of hero) */}
-                        <div className={`rate-badge ${ratesStatus}`} style={{ zIndex: 20 }}>
-                            <span className="rate-dot" style={{ width: 6, height: 6, borderRadius: '50%', display: 'inline-block', flexShrink: 0, background: ratesStatus === 'live' ? '#34d399' : ratesStatus === 'stale' ? '#fbbf24' : '#94a3b8' }}></span>
-                            {ratesStatus === 'loading' ? 'Fetching rates…' : ratesStatus === 'live' ? 'Live rates' : 'Cached rates'}
-                        </div>
+<script>
+// ── Icon Library ───────────────────────────────────────────────
+const ICONS = [
+    { icon: 'fa-bed',            label: 'Bedrooms' },
+    { icon: 'fa-bath',           label: 'Full Baths' },
+    { icon: 'fa-toilet',         label: '½ Bath' },
+    { icon: 'fa-car',            label: 'Garage' },
+    { icon: 'fa-swimming-pool',  label: 'Pool' },
+    { icon: 'fa-wifi',           label: 'WiFi' },
+    { icon: 'fa-snowflake',      label: 'A/C' },
+    { icon: 'fa-fire',           label: 'Heating' },
+    { icon: 'fa-tv',             label: 'Smart TV' },
+    { icon: 'fa-couch',          label: 'Furnished' },
+    { icon: 'fa-paw',            label: 'Pet Friendly' },
+    { icon: 'fa-wheelchair',     label: 'Accessible' },
+    { icon: 'fa-utensils',       label: 'Kitchen' },
+    { icon: 'fa-wine-glass',     label: 'Wine Bar' },
+    { icon: 'fa-coffee',         label: 'Coffee Bar' },
+    { icon: 'fa-door-open',      label: 'Balcony' },
+    { icon: 'fa-elevator',       label: 'Elevator' },
+    { icon: 'fa-home',           label: 'Property' },
+    { icon: 'fa-key',            label: 'Smart Lock' },
+    { icon: 'fa-tree',           label: 'Garden' },
+    { icon: 'fa-sun',            label: 'Solar' },
+    { icon: 'fa-child',          label: 'Kids Pool' },
+    { icon: 'fa-hot-tub',        label: 'Hot Tub' },
+    { icon: 'fa-umbrella-beach', label: 'Beach Access' },
+    { icon: 'fa-water',          label: 'Ocean View' },
+    { icon: 'fa-ship',           label: 'Beach Club' },
+    { icon: 'fa-dumbbell',       label: 'Gym' },
+    { icon: 'fa-volleyball-ball',label: 'Pickleball' },
+    { icon: 'fa-table-tennis',   label: 'Tennis' },
+    { icon: 'fa-spa',            label: 'Spa' },
+    { icon: 'fa-chess-board',    label: 'Game Room' },
+    { icon: 'fa-shield-alt',     label: 'Security' },
+    { icon: 'fa-lock',           label: 'Gated' },
+    { icon: 'fa-mountain',       label: 'Mountain View' },
+    { icon: 'fa-golf-ball',      label: 'Golf Course' },
+    { icon: 'fa-anchor',         label: 'Marina' },
+    { icon: 'fa-cocktail',       label: 'Swim-up Bar' },
+    { icon: 'fa-concierge-bell', label: 'Concierge' },
+    { icon: 'fa-parking',        label: 'Parking' },
+    { icon: 'fa-store',          label: 'Storage' },
+];
 
-                        {/* Gradient overlay */}
-                        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: 180, background: `linear-gradient(to top, ${cs.primary}f9 0%, ${cs.primary}f2 35%, ${cs.primary}b3 65%, transparent 100%)`, zIndex: 5 }}>
+// ── Amenities State ────────────────────────────────────────────
+let amenities = [
+    { icon: 'fa-bed',           label: 'Bedrooms',     value: '2' },
+    { icon: 'fa-bath',          label: 'Full Baths',   value: '2' },
+    { icon: 'fa-toilet',        label: '½ Bath',       value: '0' },
+    { icon: 'fa-car',           label: 'Garage Space', value: '2' },
+    { icon: 'fa-swimming-pool', label: 'Swimming Pool',value: '1' },
+];
 
-                            {/* Logo */}
-                            {propertyData.logo && (
-                                <div style={{ position: 'absolute', top: 12, left: 0, background: 'white', padding: '2px 6px', borderRadius: '0 0 8px 0', boxShadow: '0 2px 8px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}>
-                                    <img src={propertyData.logo} alt="Logo" style={{ height: propertyData.logoHeight, width: propertyData.logoWidth, objectFit: 'contain', maxWidth: 'none', maxHeight: 'none' }} />
-                                </div>
-                            )}
+let editingAmenityIndex = -1; // -1 = adding new
 
-                            {/* Address / MLS */}
-                            <div style={{ position: 'absolute', bottom: 18, left: 30, color: 'white', maxWidth: '50%' }}>
-                                <div className="edit-field edit-field-white" contentEditable={!isCleanView} onBlur={e => handleInputChange('address', e.currentTarget.textContent)} suppressContentEditableWarning style={{ fontSize: 32, fontWeight: 'bold', color: 'white', background: 'transparent', border: 'none', lineHeight: 1.1, marginBottom: 6, outline: 'none', fontFamily: 'system-ui, sans-serif' }}>{propertyData.address}</div>
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                                    <div style={{ fontSize: 10, opacity: 0.9, textTransform: 'uppercase', letterSpacing: 0.5 }}>MLS</div>
-                                    <div className="edit-field edit-field-white" contentEditable={!isCleanView} onBlur={e => handleInputChange('mls', e.currentTarget.textContent)} suppressContentEditableWarning style={{ fontSize: 16, fontWeight: 600, color: 'white', background: 'transparent', border: 'none', outline: 'none', display: 'inline-block', fontFamily: 'system-ui, sans-serif' }}>{propertyData.mls}</div>
-                                </div>
-                            </div>
+// ── Render Amenities ───────────────────────────────────────────
+function renderAmenities() {
+    const bar = document.getElementById('amenitiesBar');
+    const addBtn = document.getElementById('addAmenityBtn');
+    // Remove old amenity items
+    bar.querySelectorAll('.amenity-item').forEach(el => el.remove());
 
-                            {/* Price block */}
-                            <div style={{ position: 'absolute', bottom: 18, right: 30, color: 'white', textAlign: 'right' }}>
-                                {/* USD price */}
-                                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: 10 }}>
-                                    <div style={{ fontSize: 28, opacity: 0.9, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 'bold', fontFamily: 'system-ui, sans-serif' }}>USD</div>
-                                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                                        <span style={{ fontSize: 28, fontWeight: 'bold', marginRight: 6, fontFamily: 'system-ui, sans-serif' }}>$</span>
-                                        <div className="edit-field edit-field-white" contentEditable={!isCleanView} onBlur={e => handleInputChange('priceUSD', e.currentTarget.textContent)} suppressContentEditableWarning style={{ fontSize: 28, fontWeight: 'bold', color: 'white', minWidth: 170, maxWidth: 250, background: 'transparent', border: 'none', outline: 'none', display: 'inline-block', fontFamily: 'system-ui, sans-serif' }}>{propertyData.priceUSD}</div>
-                                    </div>
-                                </div>
+    amenities.forEach((a, i) => {
+        const item = document.createElement('div');
+        item.className = 'amenity-item';
+        item.innerHTML = `
+            <button class="remove-amenity-btn" onclick="removeAmenity(${i})" title="Remove">×</button>
+            <div class="amenity-icon-wrap" onclick="openIconModal(${i})" title="Change icon">
+                <button class="change-icon-btn" title="Change icon"><i class="fas fa-sync-alt"></i></button>
+                <div class="amenity-icon"><i class="fas ${a.icon}"></i></div>
+            </div>
+            <input class="amenity-value" value="${a.value}" oninput="updateAmenityValue(${i}, this.value)" onclick="this.select()">
+            <span class="amenity-label-text" contenteditable="true" spellcheck="false"
+                  oninput="updateAmenityLabel(${i}, this.textContent)">${a.label}</span>
+        `;
+        bar.insertBefore(item, addBtn);
+    });
+}
 
-                                {/* Converted price row */}
-                                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: 10 }}>
-                                    <select className="currency-dropdown" value={propertyData.selectedCurrency} onChange={e => handleInputChange('selectedCurrency', e.target.value)} disabled={isCleanView}>
-                                        {Object.keys(currencyMeta).filter(c => c !== 'USD').map(c => <option key={c} value={c}>{c}</option>)}
-                                    </select>
-                                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                                        <span style={{ fontSize: 14, marginRight: 4, fontFamily: 'system-ui, sans-serif' }}>{currencyInfo.symbol}</span>
-                                        <div className="converted-price-display">
-                                            {liveRates ? convertedPrice : <span style={{ opacity: 0.6, fontSize: 11 }}>Loading…</span>}
-                                        </div>
-                                    </div>
-                                </div>
+function removeAmenity(i) {
+    amenities.splice(i, 1);
+    renderAmenities();
+    autoSave();
+}
 
-                                <div style={{ width: '60%', height: 1, background: 'rgba(255,255,255,0.3)', marginBottom: 8, marginLeft: 'auto' }}></div>
+function updateAmenityValue(i, val) {
+    amenities[i].value = val;
+    autoSave();
+}
 
-                                {/* Size / Year */}
-                                <div style={{ display: 'flex', gap: 18, fontSize: 13, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ opacity: 0.8, fontSize: 9, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.5 }}>Size</div>
-                                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end' }}>
-                                            <input type="text" className="edit-field edit-field-white" style={{ fontWeight: 600, fontSize: 13, width: 60, textAlign: 'right', color: 'white', background: 'transparent', border: 'none' }} value={propertyData.size} onChange={e => handleInputChange('size', e.target.value)} />
-                                            <span style={{ marginLeft: 4, fontSize: 10, opacity: 0.9 }}>SQFT</span>
-                                        </div>
-                                    </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ opacity: 0.8, fontSize: 9, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.5 }}>Year Built</div>
-                                        <input type="text" className="edit-field edit-field-white" style={{ fontWeight: 600, fontSize: 13, width: 50, textAlign: 'right', color: 'white', background: 'transparent', border: 'none' }} value={propertyData.yearBuilt} onChange={e => handleInputChange('yearBuilt', e.target.value)} />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+function updateAmenityLabel(i, val) {
+    amenities[i].label = val;
+    autoSave();
+}
 
-                    {/* Content */}
-                    <div className="content-section">
-                        <div style={{ display: 'flex', gap: 16, width: '100%' }}>
-                            {/* 2×2 image grid */}
-                            <div style={{ flex: '0 0 66%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                                {[1,2,3,4].map(num => (
-                                    <div key={num} style={{ minWidth: 0 }}>
-                                        <div className="image-upload-btn" style={{ height: 185, borderRadius: 8, overflow: 'hidden' }}
-                                            onClick={() => imgRefs[num].current && imgRefs[num].current.click()}
-                                            onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop(`image${num}`)}>
-                                            {propertyData[`image${num}`]
-                                                ? <img src={propertyData[`image${num}`]} className="interior-image" alt={`Interior ${num}`} />
-                                                : <div className="interior-image" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f3f4f6', height: 185 }}><div className="text-center text-gray-400"><i className="fas fa-camera text-2xl mb-2"></i><p className="text-xs">Drop or Click</p></div></div>}
-                                            <input type="file" style={{ display: 'none' }} accept="image/*" onChange={e => handleImageUpload(`image${num}`, e)} ref={imgRefs[num]} />
-                                            {propertyData[`image${num}`] && <div className="upload-overlay"><div className="text-white text-center"><i className="fas fa-camera text-xl"></i></div></div>}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+// ── Icon Modal ─────────────────────────────────────────────────
+function buildIconGrid() {
+    const grid = document.getElementById('iconGrid');
+    grid.innerHTML = '';
+    ICONS.forEach((ic) => {
+        const btn = document.createElement('button');
+        btn.className = 'icon-option';
+        btn.innerHTML = `<i class="fas ${ic.icon}"></i><span>${ic.label}</span>`;
+        btn.onclick = () => selectIcon(ic);
+        grid.appendChild(btn);
+    });
+}
 
-                            {/* Overview */}
-                            <div style={{ flex: '0 0 34%', minWidth: 0, overflow: 'hidden' }}>
-                                <div className="unit-overview-section" style={{ height: 382, display: 'flex', flexDirection: 'column' }}>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Unit Overview</h3>
-                                    <div className="edit-field edit-field-dark text-xs leading-relaxed flex-1" contentEditable={!isCleanView}
-                                        onBlur={e => {
-                                            const t = e.currentTarget.textContent;
-                                            handleInputChange('overview', t.length <= 350 ? t : t.substring(0, 350));
-                                            if (t.length > 350) e.currentTarget.textContent = t.substring(0, 350);
-                                        }}
-                                        suppressContentEditableWarning
-                                        style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', overflowWrap: 'break-word', width: '100%', boxSizing: 'border-box', overflow: 'hidden', lineHeight: 1.5, padding: 8 }}>
-                                        {propertyData.overview}
-                                    </div>
-                                    <div className="character-counter" style={{ fontSize: 9, color: '#9ca3af', marginTop: 4, textAlign: 'right' }}>{propertyData.overview.length}/350</div>
-                                    <div className="mt-2">
-                                        <input type="text" className="edit-field edit-field-dark text-xs text-gray-500 text-right" value={propertyData.location} onChange={e => handleInputChange('location', e.target.value)} placeholder="Location" style={{ width: '100%', boxSizing: 'border-box' }} />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+function openIconModal(index) {
+    editingAmenityIndex = index;
+    document.getElementById('iconModal').classList.add('open');
+}
 
-                        {/* Amenities bar */}
-                        <div className="amenities-section">
-                            {amenityIcons.map((a, i) => (
-                                <div key={i} className="amenity-item" style={{ position: 'relative' }}>
-                                    <button className="remove-icon-btn" onClick={() => { setEditingAmenityIdx(i); setShowAmenityIconSel(true); }} title="Change icon"><i className="fas fa-sync-alt" style={{ fontSize: 10 }}></i></button>
-                                    <div className="amenity-icon" style={{ color: cs.primary }}><i className={`fas ${a.icon}`}></i></div>
-                                    <input type="text" className="edit-field edit-field-dark amenity-value text-center" style={{ width: 40, margin: '0 auto', fontSize: 22, color: cs.primary }} value={a.value} onChange={e => updateAmenityValue(i, e.target.value)} />
-                                    <div className="amenity-name">{a.label}</div>
-                                </div>
-                            ))}
-                            {propertyData.qrCodeUrl && (
-                                <div className="amenity-item">
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                        <div id="qr-code-flyer" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: 3 }}></div>
-                                        <div className="amenity-label">{propertyData.qrCodeLabel}</div>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
+function closeIconModal() {
+    document.getElementById('iconModal').classList.remove('open');
+    editingAmenityIndex = -1;
+}
 
-                    {/* Footer */}
-                    <div className="footer-note" style={{ background: cs.primary }}>
-                        *Prices in USD. {liveRates ? `${propertyData.selectedCurrency} rate: ${getRate(propertyData.selectedCurrency).rate.toFixed(4)} (live via open.er-api.com${ratesUpdated ? ' · ' + ratesUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''})` : 'Exchange rates loading…'} · Subject to change.
-                    </div>
-                </div>
-            </>
-        );
+function selectIcon(ic) {
+    if (editingAmenityIndex === -1) {
+        // Adding new
+        amenities.push({ icon: ic.icon, label: ic.label, value: '1' });
+    } else {
+        amenities[editingAmenityIndex].icon = ic.icon;
+        amenities[editingAmenityIndex].label = ic.label;
     }
+    renderAmenities();
+    closeIconModal();
+    autoSave();
+}
 
-    ReactDOM.render(<PropertyFlyerEditor />, document.getElementById('root'));
+// Close modal on backdrop click
+document.getElementById('iconModal').addEventListener('click', function(e) {
+    if (e.target === this) closeIconModal();
+});
+
+// ── Color Presets ──────────────────────────────────────────────
+const PRESETS = [
+    { name: 'Blue',   primary: '#1e3a8a', gs: '#3b82f6', ge: '#1e40af' },
+    { name: 'Red',    primary: '#991b1b', gs: '#ef4444', ge: '#dc2626' },
+    { name: 'Green',  primary: '#065f46', gs: '#10b981', ge: '#059669' },
+    { name: 'Orange', primary: '#9a3412', gs: '#f97316', ge: '#ea580c' },
+    { name: 'Teal',   primary: '#115e59', gs: '#14b8a6', ge: '#0f766e' },
+    { name: 'Black',  primary: '#0f172a', gs: '#334155', ge: '#1e293b' },
+    { name: 'Pink',   primary: '#be123c', gs: '#f43f5e', ge: '#e11d48' },
+    { name: 'Purple', primary: '#5b21b6', gs: '#8b5cf6', ge: '#7c3aed' },
+];
+
+function buildPresets() {
+    const wrap = document.getElementById('colorPresets');
+    PRESETS.forEach((p, i) => {
+        const sw = document.createElement('div');
+        sw.className = 'color-swatch' + (i === 0 ? ' active' : '');
+        sw.style.background = p.gs;
+        sw.title = p.name;
+        sw.onclick = () => applyPreset(i);
+        wrap.appendChild(sw);
+    });
+}
+
+function applyPreset(i) {
+    const p = PRESETS[i];
+    document.querySelectorAll('.color-swatch').forEach((s, j) => s.classList.toggle('active', j === i));
+    document.getElementById('colorPrimary').value = p.primary;
+    document.getElementById('colorGradStart').value = p.gs;
+    document.getElementById('colorGradEnd').value = p.ge;
+    applyCustomColor();
+}
+
+function applyCustomColor() {
+    const primary = document.getElementById('colorPrimary').value;
+    const gs = document.getElementById('colorGradStart').value;
+    const ge = document.getElementById('colorGradEnd').value;
+    const flyer = document.getElementById('flyer');
+    flyer.style.setProperty('--primary', primary);
+    flyer.style.setProperty('--grad-start', gs);
+    flyer.style.setProperty('--grad-end', ge);
+    document.getElementById('heroSection').style.background = `linear-gradient(135deg, ${gs} 0%, ${ge} 100%)`;
+    autoSave();
+}
+
+// ── Image Upload ───────────────────────────────────────────────
+function setupThumb(inputId, thumbId) {
+    document.getElementById(inputId).addEventListener('change', function() {
+        const file = this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            const wrap = document.getElementById(thumbId);
+            wrap.innerHTML = `<img src="${e.target.result}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
+                <div class="thumb-overlay"><i class="fas fa-camera"></i>&nbsp;Change</div>`;
+            wrap.onclick = () => document.getElementById(inputId).click();
+            autoSave();
+        };
+        reader.readAsDataURL(file);
+    });
+}
+setupThumb('img1FileInput', 'thumb1');
+setupThumb('img2FileInput', 'thumb2');
+setupThumb('img3FileInput', 'thumb3');
+setupThumb('img4FileInput', 'thumb4');
+
+document.getElementById('heroFileInput').addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        const img = document.getElementById('heroImg');
+        img.src = e.target.result;
+        img.style.display = 'block';
+        autoSave();
+    };
+    reader.readAsDataURL(file);
+});
+
+document.getElementById('logoFileInput').addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        document.getElementById('logoImg').src = e.target.result;
+        autoSave();
+    };
+    reader.readAsDataURL(file);
+});
+
+// Drag & drop hero
+const heroSection = document.getElementById('heroSection');
+heroSection.addEventListener('dragover', e => { e.preventDefault(); heroSection.classList.add('drag-over'); });
+heroSection.addEventListener('dragleave', () => heroSection.classList.remove('drag-over'));
+heroSection.addEventListener('drop', e => {
+    e.preventDefault(); heroSection.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const img = document.getElementById('heroImg');
+            img.src = ev.target.result; img.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    }
+});
+
+// ── Char counter ───────────────────────────────────────────────
+const overviewText = document.getElementById('overviewText');
+function updateCharCount() {
+    document.getElementById('charCount').textContent = overviewText.value.length + '/350';
+}
+overviewText.addEventListener('input', () => { updateCharCount(); autoSave(); });
+updateCharCount();
+
+// ── QR Code ────────────────────────────────────────────────────
+function generateQR() {
+    const url = document.getElementById('qrUrlInput').value.trim();
+    document.getElementById('qrPreview').innerHTML = '';
+    if (!url) return;
+    try { new QRCode(document.getElementById('qrPreview'), { text: url, width: 110, height: 110, correctLevel: QRCode.CorrectLevel.H }); } catch(e) {}
+}
+
+// ── Auto-save ──────────────────────────────────────────────────
+let saveTimer = null;
+function autoSave() {
+    clearTimeout(saveTimer);
+    document.getElementById('saveStatus').textContent = 'Saving…';
+    saveTimer = setTimeout(() => {
+        try {
+            const data = {
+                mls: document.getElementById('mlsInput').value,
+                priceUSD: document.getElementById('priceUSD').value,
+                priceMXN: document.getElementById('priceMXN').value,
+                address: document.getElementById('addressInput').value,
+                size: document.getElementById('sizeInput').value,
+                year: document.getElementById('yearInput').value,
+                overview: document.getElementById('overviewText').value,
+                location: document.getElementById('locationInput').value,
+                footer: document.getElementById('footerText').value,
+                primary: document.getElementById('colorPrimary').value,
+                gs: document.getElementById('colorGradStart').value,
+                ge: document.getElementById('colorGradEnd').value,
+                amenities: amenities,
+            };
+            localStorage.setItem('bir-flyer-v2', JSON.stringify({ data, ts: Date.now() }));
+            document.getElementById('saveStatus').textContent = 'Auto-saved ✓';
+        } catch(e) {
+            document.getElementById('saveStatus').textContent = 'Save failed';
+        }
+    }, 1500);
+}
+
+function loadSaved() {
+    try {
+        const raw = localStorage.getItem('bir-flyer-v2');
+        if (!raw) return;
+        const { data, ts } = JSON.parse(raw);
+        if (Date.now() - ts > 48 * 3600 * 1000) return;
+        if (data.mls)      document.getElementById('mlsInput').value = data.mls;
+        if (data.priceUSD) document.getElementById('priceUSD').value = data.priceUSD;
+        if (data.priceMXN) document.getElementById('priceMXN').value = data.priceMXN;
+        if (data.address)  document.getElementById('addressInput').value = data.address;
+        if (data.size)     document.getElementById('sizeInput').value = data.size;
+        if (data.year)     document.getElementById('yearInput').value = data.year;
+        if (data.overview) { document.getElementById('overviewText').value = data.overview; updateCharCount(); }
+        if (data.location) document.getElementById('locationInput').value = data.location;
+        if (data.footer)   document.getElementById('footerText').value = data.footer;
+        if (data.primary)  document.getElementById('colorPrimary').value = data.primary;
+        if (data.gs)       document.getElementById('colorGradStart').value = data.gs;
+        if (data.ge)       document.getElementById('colorGradEnd').value = data.ge;
+        if (data.amenities && data.amenities.length) amenities = data.amenities;
+        if (data.primary || data.gs || data.ge) applyCustomColor();
+    } catch(e) {}
+}
+
+function resetFlyer() {
+    if (!confirm('Reset all fields to defaults?')) return;
+    localStorage.removeItem('bir-flyer-v2');
+    location.reload();
+}
+
+// Auto-save on all text inputs
+document.querySelectorAll('input, textarea').forEach(el => {
+    if (el.type !== 'color' && el.type !== 'file') el.addEventListener('input', autoSave);
+});
+
+// ── Clean View ─────────────────────────────────────────────────
+let cleanMode = false;
+function toggleCleanView() {
+    cleanMode = !cleanMode;
+    document.body.classList.toggle('clean-mode', cleanMode);
+    document.body.style.paddingRight = cleanMode ? '20px' : '280px';
+    document.getElementById('cleanBtn').textContent = cleanMode ? '✏️ Exit Preview' : '👁 Preview Clean View';
+}
+
+// ── Export PNG ─────────────────────────────────────────────────
+async function exportPNG(format) {
+    const specs = {
+        print:     { w: 2550, h: 3300 },
+        instagram: { w: 1080, h: 1080 },
+        facebook:  { w: 1200, h: 630 },
+    };
+    const spec = specs[format] || specs.print;
+
+    const panel = document.getElementById('controlsPanel');
+    panel.style.display = 'none';
+    const bodyPad = document.body.style.paddingRight;
+    document.body.style.paddingRight = '20px';
+
+    try {
+        const flyer = document.getElementById('flyer');
+        const canvas = await html2canvas(flyer, {
+            scale: 3, useCORS: true, allowTaint: true,
+            backgroundColor: '#ffffff', logging: false,
+            onclone: doc => {
+                doc.querySelectorAll('.change-icon-btn, .remove-amenity-btn, .add-amenity-btn').forEach(el => el.remove());
+                doc.querySelectorAll('input, textarea').forEach(el => {
+                    const span = doc.createElement('span');
+                    span.textContent = el.value;
+                    span.style.cssText = window.getComputedStyle(el).cssText;
+                    span.style.border = 'none';
+                    span.style.background = 'transparent';
+                    span.style.display = 'inline';
+                    el.parentNode.replaceChild(span, el);
+                });
+            }
+        });
+
+        const out = document.createElement('canvas');
+        out.width = spec.w; out.height = spec.h;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, spec.w, spec.h);
+        const scale = Math.min(spec.w / canvas.width, spec.h / canvas.height);
+        const dw = canvas.width * scale, dh = canvas.height * scale;
+        const dx = (spec.w - dw) / 2, dy = (spec.h - dh) / 2;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(canvas, dx, dy, dw, dh);
+
+        const link = document.createElement('a');
+        link.download = `property-flyer-${format}-${Date.now()}.png`;
+        link.href = out.toDataURL('image/png', 1.0);
+        link.click();
+    } catch(e) { alert('Export failed: ' + e.message); }
+    finally {
+        panel.style.display = 'block';
+        document.body.style.paddingRight = bodyPad;
+    }
+}
+
+// ── Init ───────────────────────────────────────────────────────
+buildPresets();
+buildIconGrid();
+loadSaved();
+renderAmenities();
 </script>
 </body>
 </html>
